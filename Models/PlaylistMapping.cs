@@ -21,9 +21,17 @@ namespace Spotify_Sync.Models
         public bool AutoSync { get; set; } = false;
 
         [JsonIgnore]
-        public string M3uFileName => Path.GetFileName(M3uFilePath);
+        public string M3uFileName 
+        { 
+            get => Path.GetFileName(M3uFilePath); 
+            set { } // Add empty setter to prevent binding exceptions
+        }
 
         [JsonIgnore]
-        public string LanguageFolderName => Path.GetFileName(LanguageFolderPath);
+        public string LanguageFolderName 
+        { 
+            get => Path.GetFileName(LanguageFolderPath); 
+            set { } // Add empty setter to prevent binding exceptions
+        }
     }
 }
