@@ -45,6 +45,17 @@ namespace Spotify_Sync.ViewModels
 
             try
             {
+                // Check configuration first
+                var setupInfo = await _spotifyService.GetSetupInformationAsync();
+                if (setupInfo.Contains("Configuration error"))
+                {
+                    StatusMessage = "Configuration required - Click 'Setup' to configure Spotify Client ID";
+                }
+                else
+                {
+                    StatusMessage = "Loading mappings...";
+                }
+
                 // Load existing mappings
                 var mappings = await _mappingStore.LoadMappingsAsync();
                 Mappings.Clear();
@@ -70,7 +81,9 @@ namespace Spotify_Sync.ViewModels
                     }
                 }
 
-                StatusMessage = IsAuthenticated ? "Ready" : "Not authenticated with Spotify";
+                StatusMessage = IsAuthenticated ? "Ready" : setupInfo.Contains("Configuration error") 
+                    ? "Configuration required - Click 'Setup' to configure"
+                    : "Not authenticated with Spotify";
             }
             catch (Exception ex)
             {
@@ -93,15 +106,71 @@ namespace Spotify_Sync.ViewModels
                 var success = await _spotifyService.AuthenticateAsync();
                 IsAuthenticated = success;
                 StatusMessage = success ? "Successfully authenticated with Spotify" : "Failed to authenticate with Spotify";
+                
+                if (!success)
+                {
+                    var setupInfo = await _spotifyService.GetSetupInformationAsync();
+                    if (setupInfo.Contains("Configuration error"))
+                    {
+                        StatusMessage = "Configuration error - Click 'Setup' to configure Spotify Client ID";
+                    }
+                }
+            }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("HTTPS authentication failed"))
+            {
+                // Handle HTTPS-specific errors with detailed guidance
+                var result = System.Windows.MessageBox.Show(
+                    ex.Message + "\n\nWould you like to open the setup guide?",
+                    "HTTPS Authentication Issue",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning);
+
+                if (result == MessageBoxResult.Yes)
+                {
+                    await OpenConfigurationAsync();
+                }
+                
+                StatusMessage = "Authentication failed - HTTPS issue. Click 'Setup' for help.";
+                IsAuthenticated = false;
             }
             catch (Exception ex)
             {
                 StatusMessage = $"Authentication error: {ex.Message}";
                 IsAuthenticated = false;
+                
+                if (ex.Message.Contains("Configuration error"))
+                {
+                    StatusMessage = "Configuration required - Click 'Setup' button to configure Spotify Client ID";
+                }
             }
             finally
             {
                 IsLoading = false;
+            }
+        }
+
+        [RelayCommand]
+        private async Task OpenConfigurationAsync()
+        {
+            try
+            {
+                var setupInfo = await _spotifyService.GetSetupInformationAsync();
+                
+                var result = System.Windows.MessageBox.Show(
+                    $"{setupInfo}\n\nWould you like to open the configuration file now?",
+                    "Spotify Configuration Setup",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Information);
+
+                if (result == MessageBoxResult.Yes)
+                {
+                    _spotifyService.OpenConfigurationFile();
+                    StatusMessage = "Configuration file opened. Please restart the application after making changes.";
+                }
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Error opening configuration: {ex.Message}";
             }
         }
 

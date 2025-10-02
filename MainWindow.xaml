@@ -92,6 +92,10 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                     <Ellipse Width="12" Height="12" Fill="LimeGreen" Margin="0,0,8,0"/>
                     <TextBlock Text="Connected to Spotify" Foreground="White" VerticalAlignment="Center"/>
+                    <Button Content="Setup" 
+                            Command="{Binding OpenConfigurationCommand}"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Margin="10,0,0,0"/>
                     <Button Content="Authenticate" 
                             Command="{Binding AuthenticateSpotifyCommand}"
                             Style="{StaticResource SecondaryButtonStyle}"

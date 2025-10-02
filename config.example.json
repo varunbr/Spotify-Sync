@@ -1,0 +1,5 @@
+{
+  "spotifyClientId": "YOUR_SPOTIFY_CLIENT_ID_HERE",
+  "redirectUri": "https://localhost:5000/callback",
+  "timeoutMs": 60000
+}
