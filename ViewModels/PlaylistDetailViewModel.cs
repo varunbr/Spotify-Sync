@@ -15,6 +15,7 @@ namespace Spotify_Sync.ViewModels
         private readonly MappingStore _mappingStore;
         private readonly FileService _fileService;
         private readonly ReportService _reportService;
+        private readonly ConfigurationService _configurationService;
 
         [ObservableProperty]
         private PlaylistMapping mapping;
@@ -50,12 +51,13 @@ namespace Spotify_Sync.ViewModels
         private string lastSyncTime = "Never";
 
         public PlaylistDetailViewModel(SpotifyService spotifyService, MappingStore mappingStore, 
-            FileService fileService, PlaylistMapping mapping)
+            FileService fileService, ConfigurationService configurationService, PlaylistMapping mapping)
         {
             _spotifyService = spotifyService;
             _mappingStore = mappingStore;
             _fileService = fileService;
             _reportService = new ReportService();
+            _configurationService = configurationService;
             Mapping = mapping;
 
             _ = InitializeAsync();
@@ -90,8 +92,12 @@ namespace Spotify_Sync.ViewModels
                 var syncResult = _fileService.SyncPlaylist(spotifyTracks, localMp3Files, Mapping.SpotifyPlaylistName);
                 syncResult.M3uFilePath = Mapping.M3uFilePath;
 
-                // Write M3U playlist
-                await _fileService.WriteM3uPlaylistAsync(Mapping.M3uFilePath, syncResult.FoundTracksList, Mapping.LanguageFolderPath);
+                // Get configuration to determine path type
+                var config = await _configurationService.GetConfigurationAsync();
+
+                // Write M3U playlist using configuration preference
+                await _fileService.WriteM3uPlaylistAsync(Mapping.M3uFilePath, syncResult.FoundTracksList, 
+                    Mapping.LanguageFolderPath, useRelativePaths: config.UseRelativePathsInM3u);
 
                 // Update UI
                 LastSyncResult = syncResult;

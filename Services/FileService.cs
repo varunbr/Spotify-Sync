@@ -27,19 +27,29 @@ namespace Spotify_Sync.Services
             }
         }
 
-        public async Task<bool> WriteM3uPlaylistAsync(string m3uFilePath, List<SpotifyTrack> foundTracks, string musicFolderPath)
+        public async Task<bool> WriteM3uPlaylistAsync(string m3uFilePath, List<SpotifyTrack> foundTracks, string musicFolderPath, bool useRelativePaths = false)
         {
             try
             {
-                var musicFolderName = Path.GetFileName(musicFolderPath);
                 var lines = new List<string> { "#EXTM3U" };
 
                 foreach (var track in foundTracks)
                 {
-                    // Add metadata line
-                    lines.Add($"#EXTINF:-1,{track.ArtistNames} - {track.Name}");
-                    // Add relative path
-                    lines.Add($"{musicFolderName}/{track.ExpectedFilename}.mp3");
+                    string filePath;
+                    
+                    if (useRelativePaths)
+                    {
+                        // Use relative path from M3U file location to music file
+                        var musicFolderName = Path.GetFileName(musicFolderPath);
+                        filePath = $"{musicFolderName}/{track.ExpectedFilename}.mp3";
+                    }
+                    else
+                    {
+                        // Use absolute path
+                        filePath = Path.Combine(musicFolderPath, $"{track.ExpectedFilename}.mp3");
+                    }
+                    
+                    lines.Add(filePath);
                 }
 
                 // Ensure directory exists
@@ -69,6 +79,7 @@ namespace Spotify_Sync.Services
                 }
 
                 var lines = await File.ReadAllLinesAsync(m3uFilePath);
+                // Return all non-empty lines that don't start with # (filter out #EXTM3U and other metadata)
                 return lines.Where(line => !string.IsNullOrWhiteSpace(line) && !line.StartsWith("#")).ToList();
             }
             catch (Exception ex)

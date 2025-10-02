@@ -6,10 +6,49 @@
 
 - **?? Secure Spotify Authentication** - OAuth 2.0 with PKCE
 - **?? Local Music Integration** - Scan folders for MP3 files
-- **?? M3U Playlist Generation** - Create playlists with relative paths
+- **?? Simple M3U Playlist Generation** - Create clean playlists with just file paths
+- **?? Configurable Path Types** - Choose between relative or absolute paths in M3U files
 - **?? Auto-Sync Capabilities** - Keep playlists up to date
 - **?? Detailed Reporting** - Track missing songs and sync status
 - **?? Modern UI** - Clean WPF interface with Spotify's green theme
+
+## M3U File Format
+
+This application generates **M3U playlist files** with the standard `#EXTM3U` header followed by file paths.
+
+### Default Format (Relative Paths)
+
+```
+#EXTM3U
+English/Yummy.mp3
+English/Worth It (feat. Kid Ink).mp3
+Kannada/Song1.mp3
+```
+
+### Absolute Paths Format
+
+```
+#EXTM3U
+C:\Users\YourName\Music\English\Yummy.mp3
+C:\Users\YourName\Music\English\Worth It (feat. Kid Ink).mp3
+C:\Users\YourName\Music\Kannada\Song1.mp3
+```
+
+### Configuration
+
+You can control the path format in your `config.json`:
+
+```json
+{
+  "spotifyClientId": "your_client_id",
+  "redirectUri": "http://127.0.0.1:8080/callback",
+  "timeoutMs": 60000,
+  "useRelativePathsInM3u": true
+}
+```
+
+- **`true`** (default): Creates portable M3U files with relative paths
+- **`false`**: Creates M3U files with absolute paths to your music files
 
 ## Setup Instructions
 
@@ -34,7 +73,8 @@
 3. Follow the instructions in the dialog
 4. Click **"Yes"** to open the configuration file
 5. Replace `YOUR_SPOTIFY_CLIENT_ID_HERE` with your actual Client ID
-6. Save the file and restart the application
+6. Optionally, set `useRelativePathsInM3u` to control M3U path format
+7. Save the file and restart the application
 
 #### Option B: Manual Configuration
 1. Copy `config.example.json` to `config.json`
@@ -43,7 +83,8 @@
    {
      "spotifyClientId": "your_actual_client_id_here",
      "redirectUri": "http://127.0.0.1:8080/callback",
-     "timeoutMs": 60000
+     "timeoutMs": 60000,
+     "useRelativePathsInM3u": true
    }
    ```
 3. Save the file
@@ -87,13 +128,14 @@ Spotify Sync/
 
 ## Configuration File
 
-The `config.json` file contains your sensitive configuration:
+The `config.json` file contains your configuration:
 
 ```json
 {
   "spotifyClientId": "your_client_id",
   "redirectUri": "http://127.0.0.1:8080/callback", 
-  "timeoutMs": 60000
+  "timeoutMs": 60000,
+  "useRelativePathsInM3u": true
 }
 ```
 

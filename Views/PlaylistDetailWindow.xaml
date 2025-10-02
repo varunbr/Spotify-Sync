@@ -93,15 +93,15 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                    <Button Content="?? Sync Now" 
+                    <Button Content="Sync Now" 
                             Command="{Binding SyncPlaylistCommand}"
                             Style="{StaticResource SecondaryButtonStyle}"
                             Margin="0,0,10,0"/>
-                    <Button Content="?? Export Report" 
+                    <Button Content="Export Report" 
                             Command="{Binding ExportReportCommand}"
                             Style="{StaticResource SecondaryButtonStyle}"
                             Margin="0,0,10,0"/>
-                    <Button Content="?? Open in Spotify" 
+                    <Button Content="Open in Spotify" 
                             Command="{Binding OpenSpotifyPlaylistCommand}"
                             Style="{StaticResource SecondaryButtonStyle}"/>
                 </StackPanel>
@@ -243,18 +243,18 @@
                                         <StackPanel Grid.Row="3" 
                                                     Orientation="Horizontal" 
                                                     Margin="0,8,0,0">
-                                            <Button Content="?? Spotify" 
+                                            <Button Content="Spotify" 
                                                     Command="{Binding DataContext.OpenSpotifyTrackCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
                                                     CommandParameter="{Binding}"
                                                     Style="{StaticResource SmallButtonStyle}"
                                                     Margin="0,0,5,0"/>
-                                            <Button Content="?? Copy Name" 
+                                            <Button Content="Copy Name" 
                                                     Command="{Binding DataContext.CopyTrackNameCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
                                                     CommandParameter="{Binding}"
                                                     Style="{StaticResource SmallButtonStyle}"
                                                     Background="#6C757D"
                                                     Margin="0,0,5,0"/>
-                                            <Button Content="?? Search" 
+                                            <Button Content="Search" 
                                                     Command="{Binding DataContext.SearchTrackOnlineCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
                                                     CommandParameter="{Binding}"
                                                     Style="{StaticResource SmallButtonStyle}"
@@ -271,7 +271,7 @@
                                 HorizontalAlignment="Center" 
                                 VerticalAlignment="Center"
                                 Visibility="{Binding MissingTracksCount, Converter={StaticResource ZeroToVisConverter}}">
-                        <TextBlock Text="??" FontSize="48" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                        <TextBlock Text="🎉" FontSize="48" HorizontalAlignment="Center" Margin="0,0,0,10"/>
                         <TextBlock Text="All tracks found!" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"/>
                         <TextBlock Text="Every track in this playlist has a matching MP3 file" 
                                    FontSize="12" 
@@ -327,7 +327,7 @@
                                         </StackPanel>
 
                                         <TextBlock Grid.Column="1" 
-                                                   Text="?" 
+                                                   Text="✓" 
                                                    FontSize="14" 
                                                    Foreground="#28A745" 
                                                    VerticalAlignment="Center"/>
@@ -342,11 +342,11 @@
                         <Separator Margin="0,0,0,10"/>
                         <TextBlock Text="Quick Actions" FontWeight="SemiBold" Margin="0,0,0,5"/>
                         <StackPanel Orientation="Horizontal">
-                            <Button Content="?? Open Music Folder" 
+                            <Button Content="Open Music Folder" 
                                     Command="{Binding OpenMusicFolderCommand}"
                                     Style="{StaticResource SecondaryButtonStyle}"
                                     Margin="0,0,5,0"/>
-                            <Button Content="?? Open M3U File" 
+                            <Button Content="Open M3U File" 
                                     Command="{Binding OpenM3uFileCommand}"
                                     Style="{StaticResource SecondaryButtonStyle}"/>
                         </StackPanel>

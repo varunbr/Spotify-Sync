@@ -13,6 +13,7 @@ namespace Spotify_Sync.ViewModels
         private readonly SpotifyService _spotifyService;
         private readonly MappingStore _mappingStore;
         private readonly FileService _fileService;
+        private readonly ConfigurationService _configurationService;
 
         [ObservableProperty]
         private ObservableCollection<PlaylistMapping> mappings = new();
@@ -34,6 +35,7 @@ namespace Spotify_Sync.ViewModels
             _spotifyService = new SpotifyService();
             _mappingStore = new MappingStore();
             _fileService = new FileService();
+            _configurationService = new ConfigurationService();
 
             _ = InitializeAsync();
         }
@@ -306,7 +308,8 @@ namespace Spotify_Sync.ViewModels
             }
 
             var detailWindow = new PlaylistDetailWindow();
-            var viewModel = new PlaylistDetailViewModel(_spotifyService, _mappingStore, _fileService, SelectedMapping);
+            var viewModel = new PlaylistDetailViewModel(_spotifyService, _mappingStore, _fileService, 
+                _configurationService, SelectedMapping);
             detailWindow.DataContext = viewModel;
             detailWindow.Show();
         }
@@ -378,8 +381,12 @@ namespace Spotify_Sync.ViewModels
                 var syncResult = _fileService.SyncPlaylist(spotifyTracks, localMp3Files, mapping.SpotifyPlaylistName);
                 syncResult.M3uFilePath = mapping.M3uFilePath;
 
-                // Write M3U playlist
-                await _fileService.WriteM3uPlaylistAsync(mapping.M3uFilePath, syncResult.FoundTracksList, mapping.LanguageFolderPath);
+                // Get configuration to determine path type
+                var config = await _configurationService.GetConfigurationAsync();
+
+                // Write M3U playlist using configuration preference
+                await _fileService.WriteM3uPlaylistAsync(mapping.M3uFilePath, syncResult.FoundTracksList, 
+                    mapping.LanguageFolderPath, useRelativePaths: config.UseRelativePathsInM3u);
 
                 StatusMessage = $"Synced {mapping.SpotifyPlaylistName}: {syncResult.FoundTracks}/{syncResult.TotalTracks} tracks found";
             }

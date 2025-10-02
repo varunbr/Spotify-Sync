@@ -13,6 +13,9 @@ namespace Spotify_Sync.Models
         [JsonProperty("timeoutMs")]
         public int TimeoutMs { get; set; } = 60000;
 
+        [JsonProperty("useRelativePathsInM3u")]
+        public bool UseRelativePathsInM3u { get; set; } = true;
+
         /// <summary>
         /// Creates a default configuration with placeholder values
         /// </summary>
@@ -22,7 +25,8 @@ namespace Spotify_Sync.Models
             {
                 SpotifyClientId = "YOUR_SPOTIFY_CLIENT_ID_HERE",
                 RedirectUri = "http://127.0.0.1:8080/callback",
-                TimeoutMs = 60000
+                TimeoutMs = 60000,
+                UseRelativePathsInM3u = true
             };
         }
 

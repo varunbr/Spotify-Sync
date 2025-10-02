@@ -1,5 +1,6 @@
 {
   "spotifyClientId": "YOUR_SPOTIFY_CLIENT_ID_HERE",
   "redirectUri": "http://127.0.0.1:8080/callback",
-  "timeoutMs": 60000
+  "timeoutMs": 60000,
+  "useRelativePathsInM3u": true
 }
