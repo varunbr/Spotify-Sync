@@ -203,15 +203,29 @@ namespace Spotify_Sync.Services
             return $"{errorMessage}\n\n" +
                    $"Configuration file location: {Path.Combine(configDir, "config.json")}\n" +
                    $"Example file location: {Path.Combine(configDir, "config.example.json")}\n\n" +
-                   $"To get your Spotify Client ID:\n" +
+                   $"SPOTIFY APP SETUP (New Security Requirements):\n" +
                    $"1. Go to https://developer.spotify.com/dashboard\n" +
-                   $"2. Create a new app\n" +
-                   $"3. Set redirect URI to: https://localhost:5000/callback\n" +
-                   $"4. Copy your Client ID and paste it in config.json\n\n" +
-                   $"Note: If you get HTTPS/SSL certificate errors:\n" +
-                   $"- Try running the application as Administrator\n" +
-                   $"- Or change redirect URI to: http://localhost:5000/callback\n" +
-                   $"- Make sure the redirect URI in Spotify matches exactly";
+                   $"2. Create a new app or edit existing\n" +
+                   $"3. ?? IMPORTANT: Spotify NO LONGER ALLOWS 'localhost'\n" +
+                   $"4. Use these EXACT redirect URIs (IPv4/IPv6 loopback only):\n" +
+                   $"   • http://127.0.0.1:8080/callback  (recommended)\n" +
+                   $"   • http://127.0.0.1:3000/callback\n" +
+                   $"   • http://127.0.0.1:8888/callback\n" +
+                   $"   • https://127.0.0.1:8080/callback (requires admin)\n" +
+                   $"   • http://[::1]:8080/callback (IPv6 alternative)\n" +
+                   $"5. Copy your Client ID to config.json\n" +
+                   $"6. Make sure redirect URI in config.json EXACTLY matches Spotify app\n\n" +
+                   $"SPOTIFY SECURITY REQUIREMENTS:\n" +
+                   $"? Must use explicit IPv4 (127.0.0.1) or IPv6 ([::1])\n" +
+                   $"? 'localhost' is NO LONGER ALLOWED\n" +
+                   $"? HTTPS allowed for loopback addresses\n" +
+                   $"? HTTP allowed for loopback addresses\n" +
+                   $"\n" +
+                   $"If you get 'redirect URI not accepted':\n" +
+                   $"- Double-check you're using 127.0.0.1 (not localhost)\n" +
+                   $"- Try different ports: 8080, 3000, 8888, 5000\n" +
+                   $"- Wait 5-10 minutes after changing Spotify settings\n" +
+                   $"- Ensure exact match between Spotify app and config.json";
         }
 
         public static string ExtractPlaylistIdFromUrl(string url)
@@ -246,25 +260,50 @@ namespace Spotify_Sync.Services
         {
             var listener = new HttpListener();
             
-            // Determine if we're using HTTP or HTTPS based on the redirect URI
-            bool useHttps = config.RedirectUri.StartsWith("https://");
-            string prefix = useHttps ? "https://localhost:5000/" : "http://localhost:5000/";
+            // Extract details from the redirect URI
+            var uri = new Uri(config.RedirectUri);
+            bool useHttps = uri.Scheme == "https";
+            
+            // Spotify requires explicit IPv4 (127.0.0.1) or IPv6 ([::1]) loopback addresses
+            // localhost is no longer allowed
+            string host = uri.Host;
+            int port = uri.Port;
+            string path = uri.AbsolutePath;
+            
+            if (string.IsNullOrEmpty(path) || path == "/")
+            {
+                path = "/callback"; // Default callback path
+            }
+            
+            string prefix = $"{uri.Scheme}://{host}:{port}{path}";
+            if (!prefix.EndsWith("/"))
+                prefix += "/";
             
             listener.Prefixes.Add(prefix);
             
             try
             {
                 listener.Start();
+                Console.WriteLine($"Started HTTP listener on: {prefix}");
             }
             catch (Exception ex) when (useHttps)
             {
-                // If HTTPS fails, provide helpful error message
                 throw new InvalidOperationException(
-                    "Failed to start HTTPS listener. This might be due to SSL certificate issues. " +
-                    "You can either:\n" +
-                    "1. Run the application as Administrator, or\n" +
-                    "2. Change your Spotify app redirect URI to use HTTP: http://localhost:5000/callback\n" +
-                    "3. Set up a localhost SSL certificate\n\n" +
+                    "Failed to start HTTPS listener. Try one of these solutions:\n" +
+                    "1. Run the application as Administrator\n" +
+                    "2. Use HTTP instead: http://127.0.0.1:8080/callback\n" +
+                    "3. Try a different port: http://127.0.0.1:3000/callback\n\n" +
+                    $"Original error: {ex.Message}");
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException(
+                    $"Failed to start HTTP listener on {host}:{port}. " +
+                    "The port might be in use. Try these Spotify-compliant alternatives:\n" +
+                    "• http://127.0.0.1:3000/callback\n" +
+                    "• http://127.0.0.1:8888/callback\n" +
+                    "• http://127.0.0.1:5000/callback\n" +
+                    "• https://127.0.0.1:8080/callback (requires admin)\n\n" +
                     $"Original error: {ex.Message}");
             }
 
@@ -288,30 +327,36 @@ namespace Spotify_Sync.Services
                     var request = context.Request;
                     var response = context.Response;
 
+                    Console.WriteLine($"Received callback from: {request.RemoteEndPoint} to {request.Url}");
+
                     var code = request.QueryString["code"];
                     var error = request.QueryString["error"];
+                    var errorDescription = request.QueryString["error_description"];
 
                     // Send response to browser
-                    var responseString = error != null 
-                        ? $"<html><body style='font-family: Arial, sans-serif; text-align: center; padding: 50px;'>" +
-                          $"<h1 style='color: #dc3545;'>Authorization Failed</h1>" +
-                          $"<p>Error: {error}</p>" +
-                          $"<p>You can close this window and try again.</p></body></html>"
-                        : "<html><body style='font-family: Arial, sans-serif; text-align: center; padding: 50px;'>" +
-                          "<h1 style='color: #1db954;'>Authorization Successful!</h1>" +
-                          "<p>You can close this window and return to the application.</p>" +
-                          "<script>setTimeout(() => window.close(), 3000);</script></body></html>";
+                    string responseString;
+                    if (error != null)
+                    {
+                        Console.WriteLine($"OAuth Error: {error} - {errorDescription}");
+                        responseString = CreateErrorResponseHtml(error, errorDescription);
+                    }
+                    else if (!string.IsNullOrEmpty(code))
+                    {
+                        Console.WriteLine($"? Received authorization code successfully");
+                        responseString = CreateSuccessResponseHtml();
+                    }
+                    else
+                    {
+                        Console.WriteLine("? No authorization code received");
+                        responseString = CreateNoCodeResponseHtml();
+                    }
                     
-                    var buffer = Encoding.UTF8.GetBytes(responseString);
-                    response.ContentLength64 = buffer.Length;
-                    response.ContentType = "text/html";
-                    await response.OutputStream.WriteAsync(buffer, 0, buffer.Length);
-                    response.OutputStream.Close();
-
+                    await SendHttpResponse(response, responseString);
                     tcs.SetResult(code ?? string.Empty);
                 }
                 catch (Exception ex)
                 {
+                    Console.WriteLine($"Error handling callback: {ex.Message}");
                     tcs.SetException(ex);
                 }
                 finally
@@ -328,6 +373,7 @@ namespace Spotify_Sync.Services
             
             if (completedTask == timeoutTask)
             {
+                Console.WriteLine("? Authentication timed out");
                 try
                 {
                     listener.Stop();
@@ -337,6 +383,127 @@ namespace Spotify_Sync.Services
             }
 
             return await tcs.Task;
+        }
+
+        private static async Task SendHttpResponse(HttpListenerResponse response, string html)
+        {
+            var buffer = Encoding.UTF8.GetBytes(html);
+            response.ContentLength64 = buffer.Length;
+            response.ContentType = "text/html; charset=utf-8";
+            response.StatusCode = 200;
+            response.Headers.Add("Cache-Control", "no-cache, no-store, must-revalidate");
+            response.Headers.Add("Pragma", "no-cache");
+            response.Headers.Add("Expires", "0");
+            
+            await response.OutputStream.WriteAsync(buffer, 0, buffer.Length);
+            response.OutputStream.Close();
+        }
+
+        private static string CreateSuccessResponseHtml()
+        {
+            return @"
+                <html>
+                <head>
+                    <title>Spotify Authentication - Success</title>
+                    <meta charset='utf-8'>
+                    <style>
+                        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; 
+                               background: linear-gradient(135deg, #1DB954, #1ed760); 
+                               margin: 0; padding: 40px; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+                        .container { background: white; padding: 40px; border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.1); 
+                                   text-align: center; max-width: 400px; width: 100%; }
+                        h1 { color: #1DB954; margin-bottom: 20px; font-size: 24px; }
+                        .icon { font-size: 48px; margin-bottom: 20px; }
+                        p { color: #333; line-height: 1.5; margin: 0 0 20px 0; }
+                        .timer { color: #666; font-size: 14px; }
+                    </style>
+                </head>
+                <body>
+                    <div class='container'>
+                        <div class='icon'>?</div>
+                        <h1>Authentication Successful!</h1>
+                        <p>You have successfully authenticated with Spotify.</p>
+                        <p>You can now close this window and return to the Spotify Sync application.</p>
+                        <p class='timer'>This window will close automatically in <span id='countdown'>5</span> seconds...</p>
+                    </div>
+                    <script>
+                        let countdown = 5;
+                        const timer = setInterval(() => {
+                            countdown--;
+                            document.getElementById('countdown').textContent = countdown;
+                            if (countdown <= 0) {
+                                clearInterval(timer);
+                                try { window.close(); } catch(e) { console.log('Cannot close window automatically'); }
+                            }
+                        }, 1000);
+                    </script>
+                </body>
+                </html>";
+        }
+
+        private static string CreateErrorResponseHtml(string error, string errorDescription)
+        {
+            return $@"
+                <html>
+                <head>
+                    <title>Spotify Authentication - Error</title>
+                    <meta charset='utf-8'>
+                    <style>
+                        body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; 
+                               background: linear-gradient(135deg, #dc3545, #c82333); 
+                               margin: 0; padding: 40px; min-height: 100vh; display: flex; align-items: center; justify-content: center; }}
+                        .container {{ background: white; padding: 40px; border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.1); 
+                                   text-align: center; max-width: 500px; width: 100%; }}
+                        h1 {{ color: #dc3545; margin-bottom: 20px; font-size: 24px; }}
+                        .icon {{ font-size: 48px; margin-bottom: 20px; }}
+                        p {{ color: #333; line-height: 1.5; margin: 0 0 15px 0; }}
+                        .error-details {{ background: #f8f9fa; padding: 15px; border-radius: 6px; margin: 20px 0; 
+                                        border-left: 4px solid #dc3545; text-align: left; }}
+                        .error-code {{ font-family: monospace; color: #dc3545; font-weight: bold; }}
+                    </style>
+                </head>
+                <body>
+                    <div class='container'>
+                        <div class='icon'>?</div>
+                        <h1>Authentication Failed</h1>
+                        <div class='error-details'>
+                            <p><strong>Error:</strong> <span class='error-code'>{error}</span></p>
+                            {(string.IsNullOrEmpty(errorDescription) ? "" : $"<p><strong>Details:</strong> {errorDescription}</p>")}
+                        </div>
+                        <p>Please close this window and try the authentication process again.</p>
+                        <p><em>Check your Spotify app configuration and redirect URI settings.</em></p>
+                    </div>
+                </body>
+                </html>";
+        }
+
+        private static string CreateNoCodeResponseHtml()
+        {
+            return @"
+                <html>
+                <head>
+                    <title>Spotify Authentication - No Code</title>
+                    <meta charset='utf-8'>
+                    <style>
+                        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; 
+                               background: linear-gradient(135deg, #ffc107, #ffca28); 
+                               margin: 0; padding: 40px; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+                        .container { background: white; padding: 40px; border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.1); 
+                                   text-align: center; max-width: 400px; width: 100%; }
+                        h1 { color: #ff6f00; margin-bottom: 20px; font-size: 24px; }
+                        .icon { font-size: 48px; margin-bottom: 20px; }
+                        p { color: #333; line-height: 1.5; margin: 0 0 15px 0; }
+                    </style>
+                </head>
+                <body>
+                    <div class='container'>
+                        <div class='icon'>??</div>
+                        <h1>No Authorization Code</h1>
+                        <p>No authorization code was received from Spotify.</p>
+                        <p>Please close this window and try the authentication process again.</p>
+                    </div>
+                </body>
+                </html>";
         }
 
         private async Task<bool> ExchangeAuthorizationCodeAsync(string authCode, string codeVerifier, AppConfiguration config)

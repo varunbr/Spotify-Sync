@@ -8,7 +8,7 @@ namespace Spotify_Sync.Models
         public string SpotifyClientId { get; set; } = string.Empty;
 
         [JsonProperty("redirectUri")]
-        public string RedirectUri { get; set; } = "https://localhost:5000/callback";
+        public string RedirectUri { get; set; } = "http://127.0.0.1:8080/callback";
 
         [JsonProperty("timeoutMs")]
         public int TimeoutMs { get; set; } = 60000;
@@ -21,7 +21,7 @@ namespace Spotify_Sync.Models
             return new AppConfiguration
             {
                 SpotifyClientId = "YOUR_SPOTIFY_CLIENT_ID_HERE",
-                RedirectUri = "https://localhost:5000/callback",
+                RedirectUri = "http://127.0.0.1:8080/callback",
                 TimeoutMs = 60000
             };
         }

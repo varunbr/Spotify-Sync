@@ -114,6 +114,10 @@ namespace Spotify_Sync.ViewModels
                     {
                         StatusMessage = "Configuration error - Click 'Setup' to configure Spotify Client ID";
                     }
+                    else
+                    {
+                        StatusMessage = "Authentication failed - Check your Spotify app redirect URI settings";
+                    }
                 }
             }
             catch (InvalidOperationException ex) when (ex.Message.Contains("HTTPS authentication failed"))
@@ -131,6 +135,28 @@ namespace Spotify_Sync.ViewModels
                 }
                 
                 StatusMessage = "Authentication failed - HTTPS issue. Click 'Setup' for help.";
+                IsAuthenticated = false;
+            }
+            catch (Exception ex) when (ex.Message.Contains("INVALID_CLIENT") || ex.Message.Contains("redirect URI"))
+            {
+                // Handle redirect URI errors specifically
+                var result = System.Windows.MessageBox.Show(
+                    "INVALID_CLIENT Error: Redirect URI mismatch detected.\n\n" +
+                    "This usually means:\n" +
+                    "1. Your Spotify app redirect URI doesn't match your config.json\n" +
+                    "2. There might be typos or extra spaces\n" +
+                    "3. You need to wait a few minutes for Spotify changes to take effect\n\n" +
+                    "Would you like to open the setup guide to fix this?",
+                    "Redirect URI Configuration Issue",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning);
+
+                if (result == MessageBoxResult.Yes)
+                {
+                    await OpenConfigurationAsync();
+                }
+                
+                StatusMessage = "Authentication failed - Redirect URI mismatch. Click 'Setup' to fix.";
                 IsAuthenticated = false;
             }
             catch (Exception ex)

@@ -21,7 +21,7 @@
 4. Fill in the app details:
    - **App Name**: `Spotify Sync` (or any name you prefer)
    - **App Description**: `Local playlist synchronization app`
-   - **Redirect URI**: `https://localhost:5000/callback` ?? **This must be exact**
+   - **Redirect URI**: `http://127.0.0.1:8080/callback` ?? **Must be exact IPv4 loopback address**
    - **Which API/SDKs are you planning to use?**: Select **Web API**
 5. Click **"Save"**
 6. Copy your **Client ID** from the app settings page
@@ -42,7 +42,7 @@
    ```json
    {
      "spotifyClientId": "your_actual_client_id_here",
-     "redirectUri": "http://localhost:8080/callback",
+     "redirectUri": "http://127.0.0.1:8080/callback",
      "timeoutMs": 60000
    }
    ```
@@ -92,7 +92,7 @@ The `config.json` file contains your sensitive configuration:
 ```json
 {
   "spotifyClientId": "your_client_id",
-  "redirectUri": "http://localhost:8080/callback", 
+  "redirectUri": "http://127.0.0.1:8080/callback", 
   "timeoutMs": 60000
 }
 ```
@@ -101,10 +101,43 @@ The `config.json` file contains your sensitive configuration:
 
 ## Troubleshooting
 
-### Redirect URI Issues
-- **"This redirect URI is not secure" Error**
-  - **Use HTTPS**: `https://localhost:5000/callback` (recommended)
-  - **Alternative HTTP URIs** (if HTTPS doesn't work):
+### ?? "INVALID_CLIENT: Insecure redirect URI" Error (UPDATED SPOTIFY REQUIREMENTS)
+
+**Spotify has updated their security requirements and NO LONGER ALLOWS `localhost`:**
+
+1. **? CORRECT - Use IPv4 loopback address**:
+   - Go to https://developer.spotify.com/dashboard
+   - Click your app ? "Edit Settings"
+   - Use EXACTLY: `http://127.0.0.1:8080/callback`
+   - ? NOT `localhost` - this will be rejected
+
+2. **Alternative compliant redirect URIs** (update both Spotify app AND config.json):
+   - `http://127.0.0.1:3000/callback`
+   - `http://127.0.0.1:8888/callback`
+   - `http://127.0.0.1:5000/callback`
+   - `https://127.0.0.1:8080/callback` (requires Administrator rights)
+   - `http://[::1]:8080/callback` (IPv6 alternative)
+
+3. **Security Requirements from Spotify**:
+   - ? Must use explicit IPv4 (`127.0.0.1`) or IPv6 (`[::1]`)
+   - ? `localhost` is **NO LONGER ALLOWED**
+   - ? HTTPS is allowed for loopback addresses
+   - ? HTTP is allowed for loopback addresses
+
+4. **Your config.json must match exactly**:
+   ```json
+   {
+     "spotifyClientId": "your_actual_client_id",
+     "redirectUri": "http://127.0.0.1:8080/callback",
+     "timeoutMs": 60000
+   }
+   ```
+
+5. **Wait 5-10 minutes** after changing Spotify app settings
+
+### "This redirect URI is not secure" Error
+- **Use HTTPS**: `https://localhost:5000/callback` (recommended)
+- **Alternative HTTP URIs** (if HTTPS doesn't work):
     - `http://localhost:8080/callback`
     - `http://localhost:3000/callback` 
     - `http://localhost:8888/callback`
@@ -121,7 +154,7 @@ The `config.json` file contains your sensitive configuration:
 ### "Configuration Required" Error
 - Make sure you've created `config.json` with your actual Spotify Client ID
 - Verify the Client ID is correct (no extra spaces or characters)
-- Check that the redirect URI in your Spotify app matches exactly: `http://localhost:8080/callback`
+- Check that the redirect URI in your Spotify app matches exactly: `http://localhost:8888/callback`
 
 ### Authentication Fails
 - Ensure your Spotify app has the redirect URI set correctly
@@ -147,7 +180,7 @@ The `config.json` file contains your sensitive configuration:
 
 ### Building
 ```bash
-dotnet restore
+dotenv restore
 dotnet build
 ```
 
