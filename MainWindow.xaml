@@ -90,16 +90,51 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                    <Ellipse Width="12" Height="12" Fill="LimeGreen" Margin="0,0,8,0"/>
-                    <TextBlock Text="Connected to Spotify" Foreground="White" VerticalAlignment="Center"/>
+                    <Border CornerRadius="10" Background="{Binding IsAuthenticated, Converter={StaticResource BoolToVisConverter}}" 
+                            Padding="8,4" Margin="0,0,10,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Margin="0,0,6,0">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="#DC3545"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsAuthenticated}" Value="True">
+                                                <Setter Property="Fill" Value="#28A745"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Foreground="White" VerticalAlignment="Center" FontSize="12">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="Not Connected"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsAuthenticated}" Value="True">
+                                                <Setter Property="Text" Value="Connected"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
                     <Button Content="Setup" 
                             Command="{Binding OpenConfigurationCommand}"
                             Style="{StaticResource SecondaryButtonStyle}"
-                            Margin="10,0,0,0"/>
-                    <Button Content="Authenticate" 
-                            Command="{Binding AuthenticateSpotifyCommand}"
-                            Style="{StaticResource SecondaryButtonStyle}"
-                            Margin="10,0,0,0"/>
+                            Margin="0,0,10,0"/>
+                    <Button Command="{Binding AuthenticateSpotifyCommand}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                <Setter Property="Content" Value="Authenticate"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsAuthenticated}" Value="True">
+                                        <Setter Property="Content" Value="Re-authenticate"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>
@@ -151,7 +186,12 @@
                               CanUserDeleteRows="False"
                               GridLinesVisibility="Horizontal"
                               HeadersVisibility="Column"
-                              SelectionMode="Single">
+                              SelectionMode="Single"
+                              ToolTip="Double-click a playlist to view details">
+                        <DataGrid.InputBindings>
+                            <MouseBinding MouseAction="LeftDoubleClick" 
+                                          Command="{Binding PlaylistDoubleClickCommand}"/>
+                        </DataGrid.InputBindings>
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Playlist Name" 
                                                 Binding="{Binding SpotifyPlaylistName}" 

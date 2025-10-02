@@ -108,12 +108,30 @@ namespace Spotify_Sync.Services
             try
             {
                 var playlists = new List<SpotifyPlaylist>();
+                int offset = 0;
+                const int limit = 50; // Maximum allowed by Spotify API
                 
-                // Get current user's playlists
-                var response = await _spotify!.Playlists.CurrentUsers();
+                Console.WriteLine("Fetching user playlists...");
                 
-                if (response.Items != null)
+                while (true)
                 {
+                    // Get current user's playlists with pagination - using request object approach
+                    var request = new PlaylistCurrentUsersRequest
+                    {
+                        Limit = limit,
+                        Offset = offset
+                    };
+                    
+                    var response = await _spotify!.Playlists.CurrentUsers(request);
+                    
+                    if (response.Items == null || !response.Items.Any())
+                    {
+                        break; // No more playlists
+                    }
+                    
+                    Console.WriteLine($"Retrieved {response.Items.Count()} playlists (offset: {offset}, total: {response.Total})");
+                    
+                    // Process the current batch of playlists
                     foreach (var playlist in response.Items)
                     {
                         playlists.Add(new SpotifyPlaylist
@@ -125,8 +143,18 @@ namespace Spotify_Sync.Services
                             Tracks = new SpotifyPlaylistTracks { Total = playlist.Tracks?.Total ?? 0 }
                         });
                     }
+                    
+                    // Check if we've retrieved all playlists
+                    if (playlists.Count >= response.Total || response.Items.Count() < limit)
+                    {
+                        break; // We've got all playlists or received less than the limit (indicating last page)
+                    }
+                    
+                    // Move to next page
+                    offset += limit;
                 }
 
+                Console.WriteLine($"? Successfully retrieved {playlists.Count} total playlists");
                 return playlists;
             }
             catch (Exception ex)
@@ -146,11 +174,31 @@ namespace Spotify_Sync.Services
             try
             {
                 var tracks = new List<SpotifyTrack>();
+                int offset = 0;
+                const int limit = 50; // Maximum allowed by Spotify API
                 
-                var response = await _spotify!.Playlists.GetItems(playlistId);
+                Console.WriteLine($"Fetching tracks for playlist {playlistId}...");
                 
-                if (response.Items != null)
+                while (true)
                 {
+                    // Get playlist items with pagination - using request object approach
+                    var request = new PlaylistGetItemsRequest
+                    {
+                        Limit = limit,
+                        Offset = offset,
+                        Market = "US"
+                    };
+                    
+                    var response = await _spotify!.Playlists.GetItems(playlistId, request);
+                    
+                    if (response.Items == null || !response.Items.Any())
+                    {
+                        break; // No more items
+                    }
+                    
+                    Console.WriteLine($"Retrieved {response.Items.Count()} tracks (offset: {offset}, total: {response.Total})");
+                    
+                    // Process the current batch of tracks
                     foreach (var item in response.Items)
                     {
                         if (item.Track is FullTrack track)
@@ -167,9 +215,21 @@ namespace Spotify_Sync.Services
                                 ExternalUrls = track.ExternalUrls?.ToDictionary(kv => kv.Key, kv => kv.Value) ?? new Dictionary<string, string>()
                             });
                         }
+                        // Note: We could also handle episodes here if needed
+                        // else if (item.Track is FullEpisode episode) { ... }
                     }
+                    
+                    // Check if we've retrieved all tracks
+                    if (tracks.Count >= response.Total || response.Items.Count() < limit)
+                    {
+                        break; // We've got all tracks or received less than the limit (indicating last page)
+                    }
+                    
+                    // Move to next page
+                    offset += limit;
                 }
 
+                Console.WriteLine($"? Successfully retrieved {tracks.Count} total tracks from playlist");
                 return tracks;
             }
             catch (Exception ex)
@@ -338,7 +398,7 @@ namespace Spotify_Sync.Services
                     if (error != null)
                     {
                         Console.WriteLine($"OAuth Error: {error} - {errorDescription}");
-                        responseString = CreateErrorResponseHtml(error, errorDescription);
+                        responseString = CreateErrorResponseHtml(error, errorDescription ?? "No error description provided");
                     }
                     else if (!string.IsNullOrEmpty(code))
                     {

@@ -43,7 +43,7 @@ namespace Spotify_Sync.ViewModels
         private async Task InitializeAsync()
         {
             IsLoading = true;
-            StatusMessage = "Loading mappings...";
+            StatusMessage = "Initializing...";
 
             try
             {
@@ -55,10 +55,33 @@ namespace Spotify_Sync.ViewModels
                 }
                 else
                 {
-                    StatusMessage = "Loading mappings...";
+                    // Try to authenticate automatically
+                    StatusMessage = "Attempting automatic authentication...";
+                    try
+                    {
+                        var authSuccess = await _spotifyService.AuthenticateAsync();
+                        IsAuthenticated = authSuccess;
+                        
+                        if (authSuccess)
+                        {
+                            StatusMessage = "Successfully authenticated with Spotify";
+                        }
+                        else
+                        {
+                            StatusMessage = "Authentication required - Click 'Authenticate' to log in to Spotify";
+                        }
+                    }
+                    catch (Exception authEx)
+                    {
+                        // Don't show error for automatic authentication failure
+                        IsAuthenticated = false;
+                        StatusMessage = "Authentication required - Click 'Authenticate' to log in to Spotify";
+                        Console.WriteLine($"Automatic authentication failed: {authEx.Message}");
+                    }
                 }
 
                 // Load existing mappings
+                StatusMessage = "Loading mappings...";
                 var mappings = await _mappingStore.LoadMappingsAsync();
                 Mappings.Clear();
                 foreach (var mapping in mappings)
@@ -66,9 +89,6 @@ namespace Spotify_Sync.ViewModels
                     Mappings.Add(mapping);
                 }
 
-                // Check Spotify authentication
-                IsAuthenticated = _spotifyService.IsAuthenticated;
-                
                 // Auto-sync if authenticated and there are auto-sync mappings
                 if (IsAuthenticated)
                 {
@@ -83,9 +103,19 @@ namespace Spotify_Sync.ViewModels
                     }
                 }
 
-                StatusMessage = IsAuthenticated ? "Ready" : setupInfo.Contains("Configuration error") 
-                    ? "Configuration required - Click 'Setup' to configure"
-                    : "Not authenticated with Spotify";
+                // Set final status message
+                if (IsAuthenticated)
+                {
+                    StatusMessage = Mappings.Any() ? "Ready" : "Ready - Click 'Add Mapping' to get started";
+                }
+                else if (setupInfo.Contains("Configuration error"))
+                {
+                    StatusMessage = "Configuration required - Click 'Setup' to configure";
+                }
+                else
+                {
+                    StatusMessage = "Click 'Authenticate' to connect to Spotify";
+                }
             }
             catch (Exception ex)
             {
@@ -207,9 +237,14 @@ namespace Spotify_Sync.ViewModels
         {
             if (!IsAuthenticated)
             {
-                System.Windows.MessageBox.Show("Please authenticate with Spotify first.", "Authentication Required", 
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
+                // Try to authenticate first
+                await AuthenticateSpotifyAsync();
+                if (!IsAuthenticated)
+                {
+                    System.Windows.MessageBox.Show("Please authenticate with Spotify first.", "Authentication Required", 
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
             }
 
             var addMappingWindow = new AddMappingWindow();
@@ -241,9 +276,14 @@ namespace Spotify_Sync.ViewModels
 
             if (!IsAuthenticated)
             {
-                System.Windows.MessageBox.Show("Please authenticate with Spotify first.", "Authentication Required", 
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
+                // Try to authenticate first
+                await AuthenticateSpotifyAsync();
+                if (!IsAuthenticated)
+                {
+                    System.Windows.MessageBox.Show("Please authenticate with Spotify first.", "Authentication Required", 
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
             }
 
             await SyncMappingAsync(SelectedMapping);
@@ -261,9 +301,14 @@ namespace Spotify_Sync.ViewModels
 
             if (!IsAuthenticated)
             {
-                System.Windows.MessageBox.Show("Please authenticate with Spotify first.", "Authentication Required", 
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
+                // Try to authenticate first
+                await AuthenticateSpotifyAsync();
+                if (!IsAuthenticated)
+                {
+                    System.Windows.MessageBox.Show("Please authenticate with Spotify first.", "Authentication Required", 
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
             }
 
             IsLoading = true;
@@ -302,9 +347,14 @@ namespace Spotify_Sync.ViewModels
 
             if (!IsAuthenticated)
             {
-                System.Windows.MessageBox.Show("Please authenticate with Spotify first.", "Authentication Required", 
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
+                // Try to authenticate first
+                await AuthenticateSpotifyAsync();
+                if (!IsAuthenticated)
+                {
+                    System.Windows.MessageBox.Show("Please authenticate with Spotify first.", "Authentication Required", 
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
             }
 
             var detailWindow = new PlaylistDetailWindow();
@@ -312,6 +362,13 @@ namespace Spotify_Sync.ViewModels
                 _configurationService, SelectedMapping);
             detailWindow.DataContext = viewModel;
             detailWindow.Show();
+        }
+
+        [RelayCommand]
+        private async Task PlaylistDoubleClickAsync()
+        {
+            // Same logic as ViewPlaylistDetailsAsync but triggered by double-click
+            await ViewPlaylistDetailsAsync();
         }
 
         [RelayCommand]
