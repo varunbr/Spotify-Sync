@@ -5,8 +5,262 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:Spotify_Sync"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
+        Title="Spotify Sync - Local Playlist Manager" Height="700" Width="1200"
+        MinHeight="600" MinWidth="900">
+    
+    <Window.Resources>
+        <Style x:Key="ModernButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#1DB954"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="15,8"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" 
+                                CornerRadius="4" 
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" 
+                                            VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#1ED760"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter Property="Background" Value="#1AA34A"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Background" Value="#CCCCCC"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
+        <Style x:Key="SecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource ModernButtonStyle}">
+            <Setter Property="Background" Value="#6C757D"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#5A6268"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="#545B62"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="DangerButtonStyle" TargetType="Button" BasedOn="{StaticResource ModernButtonStyle}">
+            <Setter Property="Background" Value="#DC3545"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#C82333"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="#BD2130"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <BooleanToVisibilityConverter x:Key="BoolToVisConverter"/>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Border Grid.Row="0" Background="#1DB954" Padding="20">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Spotify Sync" FontSize="24" FontWeight="Bold" Foreground="White"/>
+                    <TextBlock Text="Local Playlist Manager" FontSize="14" Foreground="#E6FFE6" Margin="0,2,0,0"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Ellipse Width="12" Height="12" Fill="LimeGreen" Margin="0,0,8,0"/>
+                    <TextBlock Text="Connected to Spotify" Foreground="White" VerticalAlignment="Center"/>
+                    <Button Content="Authenticate" 
+                            Command="{Binding AuthenticateSpotifyCommand}"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Margin="10,0,0,0"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Main Content -->
+        <Grid Grid.Row="1" Margin="20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Mappings List -->
+            <GroupBox Grid.Column="0" Header="Playlist Mappings" Margin="0,0,10,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Toolbar -->
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+                        <Button Content="Add Mapping" 
+                                Command="{Binding AddMappingCommand}"
+                                Style="{StaticResource ModernButtonStyle}"/>
+                        <Button Content="Sync Selected" 
+                                Command="{Binding SyncSelectedCommand}"
+                                Style="{StaticResource ModernButtonStyle}"
+                                Margin="10,0,0,0"/>
+                        <Button Content="Sync All" 
+                                Command="{Binding SyncAllCommand}"
+                                Style="{StaticResource ModernButtonStyle}"
+                                Margin="10,0,0,0"/>
+                        <Button Content="View Details" 
+                                Command="{Binding ViewPlaylistDetailsCommand}"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Margin="10,0,0,0"/>
+                        <Button Content="Remove" 
+                                Command="{Binding RemoveMappingCommand}"
+                                Style="{StaticResource DangerButtonStyle}"
+                                Margin="10,0,0,0"/>
+                    </StackPanel>
+
+                    <!-- Mappings DataGrid -->
+                    <DataGrid Grid.Row="1" 
+                              ItemsSource="{Binding Mappings}"
+                              SelectedItem="{Binding SelectedMapping}"
+                              AutoGenerateColumns="False"
+                              CanUserAddRows="False"
+                              CanUserDeleteRows="False"
+                              GridLinesVisibility="Horizontal"
+                              HeadersVisibility="Column"
+                              SelectionMode="Single">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Playlist Name" 
+                                                Binding="{Binding SpotifyPlaylistName}" 
+                                                Width="*" 
+                                                IsReadOnly="True"/>
+                            <DataGridTextColumn Header="M3U File" 
+                                                Binding="{Binding M3uFileName}" 
+                                                Width="200" 
+                                                IsReadOnly="True"/>
+                            <DataGridTextColumn Header="Music Folder" 
+                                                Binding="{Binding LanguageFolderName}" 
+                                                Width="150" 
+                                                IsReadOnly="True"/>
+                            <DataGridCheckBoxColumn Header="Auto Sync" 
+                                                    Binding="{Binding AutoSync}" 
+                                                    Width="80"/>
+                        </DataGrid.Columns>
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow">
+                                <Setter Property="Cursor" Value="Hand"/>
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Background" Value="#F8F9FA"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.RowStyle>
+                    </DataGrid>
+
+                    <!-- Empty State -->
+                    <StackPanel Grid.Row="1" 
+                                HorizontalAlignment="Center" 
+                                VerticalAlignment="Center">
+                        <TextBlock Text="🎵" FontSize="48" HorizontalAlignment="Center" Margin="0,0,0,20"/>
+                        <TextBlock Text="No playlist mappings yet" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                        <TextBlock Text="Click 'Add Mapping' to get started" FontSize="14" Foreground="#666" HorizontalAlignment="Center" Margin="0,5,0,20"/>
+                        <Button Content="Add Your First Mapping" 
+                                Command="{Binding AddMappingCommand}"
+                                Style="{StaticResource ModernButtonStyle}"/>
+                    </StackPanel>
+                </Grid>
+            </GroupBox>
+
+            <!-- Side Panel -->
+            <StackPanel Grid.Column="1" Width="250">
+                <!-- Quick Actions -->
+                <GroupBox Header="Quick Actions" Margin="0,0,0,20">
+                    <StackPanel>
+                        <Button Content="🔄 Sync All Auto-Sync Playlists" 
+                                Command="{Binding SyncAllCommand}"
+                                Style="{StaticResource ModernButtonStyle}"
+                                Margin="0,0,0,10"/>
+                        <Button Content="🔐 Re-authenticate Spotify" 
+                                Command="{Binding AuthenticateSpotifyCommand}"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Margin="0,0,0,10"/>
+                        <Button Content="📁 Open App Data Folder" 
+                                Click="OpenAppDataFolder_Click"
+                                Style="{StaticResource SecondaryButtonStyle}"/>
+                    </StackPanel>
+                </GroupBox>
+
+                <!-- Selected Mapping Info -->
+                <GroupBox Header="Selected Mapping" 
+                          Visibility="{Binding SelectedMapping, Converter={StaticResource BoolToVisConverter}}">
+                    <StackPanel DataContext="{Binding SelectedMapping}">
+                        <TextBlock Text="{Binding SpotifyPlaylistName}" 
+                                   FontWeight="Bold" 
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,10"/>
+                        
+                        <TextBlock Text="M3U File:" FontWeight="SemiBold" Margin="0,0,0,2"/>
+                        <TextBlock Text="{Binding M3uFileName}" 
+                                   FontSize="11" 
+                                   Foreground="#666" 
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,10"/>
+                        
+                        <TextBlock Text="Music Folder:" FontWeight="SemiBold" Margin="0,0,0,2"/>
+                        <TextBlock Text="{Binding LanguageFolderName}" 
+                                   FontSize="11" 
+                                   Foreground="#666" 
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,10"/>
+                        
+                        <CheckBox Content="Auto Sync on Startup" 
+                                  IsChecked="{Binding AutoSync}"
+                                  Command="{Binding DataContext.ToggleAutoSyncCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                  Margin="0,0,0,10"/>
+                        
+                        <Button Content="View Details" 
+                                Command="{Binding DataContext.ViewPlaylistDetailsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                Style="{StaticResource ModernButtonStyle}"/>
+                    </StackPanel>
+                </GroupBox>
+            </StackPanel>
+        </Grid>
+
+        <!-- Status Bar -->
+        <Border Grid.Row="2" Background="#F8F9FA" BorderBrush="#E9ECEF" BorderThickness="0,1,0,0" Padding="20,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                
+                <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" VerticalAlignment="Center"/>
+                
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisConverter}}">
+                    <ProgressBar IsIndeterminate="True" Width="100" Height="4" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <TextBlock Text="Working..." VerticalAlignment="Center"/>
+                </StackPanel>
+            </Grid>
+        </Border>
     </Grid>
 </Window>

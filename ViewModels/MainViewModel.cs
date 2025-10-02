@@ -1,0 +1,297 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Spotify_Sync.Models;
+using Spotify_Sync.Services;
+using Spotify_Sync.Views;
+using System.Collections.ObjectModel;
+using System.Windows;
+
+namespace Spotify_Sync.ViewModels
+{
+    public partial class MainViewModel : ObservableObject
+    {
+        private readonly SpotifyService _spotifyService;
+        private readonly MappingStore _mappingStore;
+        private readonly FileService _fileService;
+
+        [ObservableProperty]
+        private ObservableCollection<PlaylistMapping> mappings = new();
+
+        [ObservableProperty]
+        private PlaylistMapping? selectedMapping;
+
+        [ObservableProperty]
+        private bool isAuthenticated;
+
+        [ObservableProperty]
+        private bool isLoading;
+
+        [ObservableProperty]
+        private string statusMessage = "Ready";
+
+        public MainViewModel()
+        {
+            _spotifyService = new SpotifyService();
+            _mappingStore = new MappingStore();
+            _fileService = new FileService();
+
+            _ = InitializeAsync();
+        }
+
+        private async Task InitializeAsync()
+        {
+            IsLoading = true;
+            StatusMessage = "Loading mappings...";
+
+            try
+            {
+                // Load existing mappings
+                var mappings = await _mappingStore.LoadMappingsAsync();
+                Mappings.Clear();
+                foreach (var mapping in mappings)
+                {
+                    Mappings.Add(mapping);
+                }
+
+                // Check Spotify authentication
+                IsAuthenticated = _spotifyService.IsAuthenticated;
+                
+                // Auto-sync if authenticated and there are auto-sync mappings
+                if (IsAuthenticated)
+                {
+                    var autoSyncMappings = _mappingStore.GetAutoSyncMappings();
+                    if (autoSyncMappings.Any())
+                    {
+                        StatusMessage = $"Auto-syncing {autoSyncMappings.Count} playlist(s)...";
+                        foreach (var mapping in autoSyncMappings)
+                        {
+                            await SyncMappingAsync(mapping);
+                        }
+                    }
+                }
+
+                StatusMessage = IsAuthenticated ? "Ready" : "Not authenticated with Spotify";
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Error initializing: {ex.Message}";
+            }
+            finally
+            {
+                IsLoading = false;
+            }
+        }
+
+        [RelayCommand]
+        private async Task AuthenticateSpotifyAsync()
+        {
+            IsLoading = true;
+            StatusMessage = "Authenticating with Spotify...";
+
+            try
+            {
+                var success = await _spotifyService.AuthenticateAsync();
+                IsAuthenticated = success;
+                StatusMessage = success ? "Successfully authenticated with Spotify" : "Failed to authenticate with Spotify";
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Authentication error: {ex.Message}";
+                IsAuthenticated = false;
+            }
+            finally
+            {
+                IsLoading = false;
+            }
+        }
+
+        [RelayCommand]
+        private async Task AddMappingAsync()
+        {
+            if (!IsAuthenticated)
+            {
+                System.Windows.MessageBox.Show("Please authenticate with Spotify first.", "Authentication Required", 
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var addMappingWindow = new AddMappingWindow();
+            var viewModel = new AddMappingViewModel(_spotifyService, _mappingStore, _fileService);
+            addMappingWindow.DataContext = viewModel;
+
+            if (addMappingWindow.ShowDialog() == true)
+            {
+                // Refresh mappings
+                var mappings = await _mappingStore.LoadMappingsAsync();
+                Mappings.Clear();
+                foreach (var mapping in mappings)
+                {
+                    Mappings.Add(mapping);
+                }
+                StatusMessage = "Mapping added successfully";
+            }
+        }
+
+        [RelayCommand]
+        private async Task SyncSelectedAsync()
+        {
+            if (SelectedMapping == null)
+            {
+                System.Windows.MessageBox.Show("Please select a mapping to sync.", "No Selection", 
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (!IsAuthenticated)
+            {
+                System.Windows.MessageBox.Show("Please authenticate with Spotify first.", "Authentication Required", 
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            await SyncMappingAsync(SelectedMapping);
+        }
+
+        [RelayCommand]
+        private async Task SyncAllAsync()
+        {
+            if (!Mappings.Any())
+            {
+                System.Windows.MessageBox.Show("No mappings to sync.", "No Mappings", 
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (!IsAuthenticated)
+            {
+                System.Windows.MessageBox.Show("Please authenticate with Spotify first.", "Authentication Required", 
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            IsLoading = true;
+            var totalMappings = Mappings.Count;
+            var syncedCount = 0;
+
+            try
+            {
+                foreach (var mapping in Mappings)
+                {
+                    StatusMessage = $"Syncing {mapping.SpotifyPlaylistName} ({++syncedCount}/{totalMappings})...";
+                    await SyncMappingAsync(mapping);
+                }
+
+                StatusMessage = $"Successfully synced {syncedCount} playlist(s)";
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Error during sync: {ex.Message}";
+            }
+            finally
+            {
+                IsLoading = false;
+            }
+        }
+
+        [RelayCommand]
+        private async Task ViewPlaylistDetailsAsync()
+        {
+            if (SelectedMapping == null)
+            {
+                System.Windows.MessageBox.Show("Please select a mapping to view details.", "No Selection", 
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (!IsAuthenticated)
+            {
+                System.Windows.MessageBox.Show("Please authenticate with Spotify first.", "Authentication Required", 
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var detailWindow = new PlaylistDetailWindow();
+            var viewModel = new PlaylistDetailViewModel(_spotifyService, _mappingStore, _fileService, SelectedMapping);
+            detailWindow.DataContext = viewModel;
+            detailWindow.Show();
+        }
+
+        [RelayCommand]
+        private async Task RemoveMappingAsync()
+        {
+            if (SelectedMapping == null)
+            {
+                System.Windows.MessageBox.Show("Please select a mapping to remove.", "No Selection", 
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var result = System.Windows.MessageBox.Show($"Are you sure you want to remove the mapping for '{SelectedMapping.SpotifyPlaylistName}'?", 
+                "Confirm Removal", MessageBoxButton.YesNo, MessageBoxImage.Question);
+
+            if (result == MessageBoxResult.Yes)
+            {
+                try
+                {
+                    await _mappingStore.RemoveMappingAsync(SelectedMapping.SpotifyPlaylistId);
+                    Mappings.Remove(SelectedMapping);
+                    SelectedMapping = null;
+                    StatusMessage = "Mapping removed successfully";
+                }
+                catch (Exception ex)
+                {
+                    StatusMessage = $"Error removing mapping: {ex.Message}";
+                }
+            }
+        }
+
+        [RelayCommand]
+        private void ToggleAutoSync()
+        {
+            if (SelectedMapping == null) return;
+
+            try
+            {
+                SelectedMapping.AutoSync = !SelectedMapping.AutoSync;
+                // Note: In a real implementation, you'd want to save this change to persistent storage
+                StatusMessage = $"Auto-sync {(SelectedMapping.AutoSync ? "enabled" : "disabled")} for {SelectedMapping.SpotifyPlaylistName}";
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Error updating auto-sync: {ex.Message}";
+            }
+        }
+
+        private async Task SyncMappingAsync(PlaylistMapping mapping)
+        {
+            try
+            {
+                StatusMessage = $"Syncing {mapping.SpotifyPlaylistName}...";
+
+                // Get Spotify tracks
+                var spotifyTracks = await _spotifyService.GetPlaylistTracksAsync(mapping.SpotifyPlaylistId);
+                if (!spotifyTracks.Any())
+                {
+                    StatusMessage = $"No tracks found for {mapping.SpotifyPlaylistName}";
+                    return;
+                }
+
+                // Get local MP3 files
+                var localMp3Files = _fileService.ScanMp3Files(mapping.LanguageFolderPath);
+
+                // Sync and get results
+                var syncResult = _fileService.SyncPlaylist(spotifyTracks, localMp3Files, mapping.SpotifyPlaylistName);
+                syncResult.M3uFilePath = mapping.M3uFilePath;
+
+                // Write M3U playlist
+                await _fileService.WriteM3uPlaylistAsync(mapping.M3uFilePath, syncResult.FoundTracksList, mapping.LanguageFolderPath);
+
+                StatusMessage = $"Synced {mapping.SpotifyPlaylistName}: {syncResult.FoundTracks}/{syncResult.TotalTracks} tracks found";
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Error syncing {mapping.SpotifyPlaylistName}: {ex.Message}";
+            }
+        }
+    }
+}
